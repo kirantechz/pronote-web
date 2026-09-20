@@ -10,7 +10,13 @@ import { NoteForm } from "@/components/note-form";
 import { AddPaymentForm } from "@/components/add-payment-form";
 import { AuthImage } from "@/components/auth-image";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { StatTile } from "@/components/ui/stat-tile";
+import { TrendingUpIcon } from "@/components/ui/icons";
 import { API_ENDPOINTS } from "@/lib/endpoints";
+
+function formatRupees(value: number) {
+    return `₹${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+}
 
 function interestLabel(type: NoteDetail["interest_type"]) {
     return INTEREST_TYPE_OPTIONS.find((opt) => opt.value === type)?.label ?? type;
@@ -200,17 +206,20 @@ function NoteDetailView() {
                     </div>
                 )}
 
+                <div className="mt-6">
+                    <StatTile
+                        label="Interest earned so far"
+                        value={formatRupees(note.interest_earned_so_far)}
+                        accent="emerald"
+                        icon={<TrendingUpIcon />}
+                    />
+                </div>
+
                 <div className="mt-8">
                     <h2 className="text-lg font-medium text-zinc-200">Activity</h2>
                     <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
                         <span className="text-zinc-400">
                             Principal remaining: <span className="text-white">₹{note.principal_remaining.toLocaleString()}</span>
-                        </span>
-                        <span className="text-zinc-400">
-                            Interest earned so far:{" "}
-                            <span className="text-white">
-                                ₹{note.interest_earned_so_far.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                            </span>
                         </span>
                         <span className="text-zinc-400">
                             Interest paid: <span className="text-white">₹{note.total_interest_paid.toLocaleString()}</span>
