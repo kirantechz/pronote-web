@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { RequireAuth } from "@/components/require-auth";
 import { useAuth } from "@/app/hooks/useAuth";
-import { dashboardApi, notesApi } from "@/lib/api";
-import { DashboardSummary, Note } from "@/lib/types";
+import { useCreateNoteMutation, useDashboardQuery, useNotesQuery } from "@/lib/queries";
 import { Modal } from "@/components/ui/modal";
 import { NoteForm } from "@/components/note-form";
 import { AuthImage } from "@/components/auth-image";
@@ -38,55 +37,18 @@ const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
 
 function NotesHome() {
     const { user, logout } = useAuth();
-    const [notes, setNotes] = useState<Note[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
     const [modalOpen, setModalOpen] = useState(false);
-    const [summary, setSummary] = useState<DashboardSummary | null>(null);
-    const [summaryLoading, setSummaryLoading] = useState(true);
-    const [summaryError, setSummaryError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-    useEffect(() => {
-        let ignore = false;
+    const notesQuery = useNotesQuery();
+    const dashboardQuery = useDashboardQuery();
+    const createNote = useCreateNoteMutation();
 
-        notesApi.list().then((result) => {
-            if (ignore) return;
-            setLoading(false);
-            if (!result.ok) {
-                setError(result.error);
-                return;
-            }
-            setError(null);
-            setNotes(result.data);
-        });
-
-        return () => {
-            ignore = true;
-        };
-    }, []);
-
-    useEffect(() => {
-        let ignore = false;
-
-        dashboardApi.get().then((result) => {
-            if (ignore) return;
-            setSummaryLoading(false);
-            if (!result.ok) {
-                setSummaryError(result.error);
-                return;
-            }
-            setSummaryError(null);
-            setSummary(result.data);
-        });
-
-        return () => {
-            ignore = true;
-        };
-    }, []);
+    const summary = dashboardQuery.data;
 
     const filteredNotes = useMemo(() => {
+        const notes = notesQuery.data ?? [];
         const query = searchQuery.trim().toLowerCase();
 
         return notes.filter((note) => {
@@ -101,7 +63,9 @@ function NotesHome() {
                 note.witness_phone.toLowerCase().includes(query)
             );
         });
-    }, [notes, searchQuery, statusFilter]);
+    }, [notesQuery.data, searchQuery, statusFilter]);
+
+    const notes = notesQuery.data ?? [];
 
     return (
         <main className="min-h-screen bg-black px-4 py-12 text-white">
@@ -120,21 +84,21 @@ function NotesHome() {
                     <StatTile
                         label="Outstanding principal"
                         value={summary ? formatRupees(summary.outstanding_principal) : ""}
-                        loading={summaryLoading}
+                        loading={dashboardQuery.isLoading}
                         accent="blue"
                         icon={<BanknoteIcon />}
                     />
                     <StatTile
                         label="Interest earned so far"
                         value={summary ? formatRupees(summary.interest_earned_so_far) : ""}
-                        loading={summaryLoading}
+                        loading={dashboardQuery.isLoading}
                         accent="emerald"
                         icon={<TrendingUpIcon />}
                     />
                     <StatTile
                         label="Interest received to date"
                         value={summary ? formatRupees(summary.total_interest_received) : ""}
-                        loading={summaryLoading}
+                        loading={dashboardQuery.isLoading}
                         accent="amber"
                         icon={<InboxDownIcon />}
                     />
@@ -142,22 +106,22 @@ function NotesHome() {
                         <StatTile
                             label="Active bonds"
                             value={summary ? String(summary.active_bond_count) : ""}
-                            loading={summaryLoading}
+                            loading={dashboardQuery.isLoading}
                             accent="indigo"
                             icon={<DocumentIcon />}
                         />
                         <StatTile
                             label="Completed bonds"
                             value={summary ? String(summary.completed_bond_count) : ""}
-                            loading={summaryLoading}
+                            loading={dashboardQuery.isLoading}
                             accent="teal"
                             icon={<BadgeCheckIcon />}
                         />
                     </div>
                 </div>
-                {summaryError && (
+                {dashboardQuery.isError && (
                     <p role="alert" className="mt-2 text-sm text-red-400">
-                        {summaryError}
+                        {dashboardQuery.error.message}
                     </p>
                 )}
                 <div className="mt-8 flex items-center justify-between">
@@ -208,18 +172,18 @@ function NotesHome() {
                     </div>
                 </div>
 
-                {loading && <p className="mt-6 text-sm text-zinc-500">Loading notes...</p>}
-                {error && (
+                {notesQuery.isLoading && <p className="mt-6 text-sm text-zinc-500">Loading notes...</p>}
+                {notesQuery.isError && (
                     <p role="alert" className="mt-6 text-sm text-red-400">
-                        {error}
+                        {notesQuery.error.message}
                     </p>
                 )}
-                {!loading && !error && notes.length === 0 && (
+                {!notesQuery.isLoading && !notesQuery.isError && notes.length === 0 && (
                     <p className="mt-6 text-sm text-zinc-500">
                         No notes yet. Create one to get started.
                     </p>
                 )}
-                {!loading && !error && notes.length > 0 && filteredNotes.length === 0 && (
+                {!notesQuery.isLoading && !notesQuery.isError && notes.length > 0 && filteredNotes.length === 0 && (
                     <p className="mt-6 text-sm text-zinc-500">
                         No notes match your search or filter.
                     </p>
@@ -297,11 +261,13 @@ function NotesHome() {
                 <NoteForm
                     submitLabel="Create note"
                     onSubmit={async (formData) => {
-                        const result = await notesApi.create(formData);
-                        if (!result.ok) return { ok: false, error: result.error };
-                        setNotes((prev) => [result.data, ...prev]);
-                        setModalOpen(false);
-                        return { ok: true };
+                        try {
+                            await createNote.mutateAsync(formData);
+                            setModalOpen(false);
+                            return { ok: true };
+                        } catch (e) {
+                            return { ok: false, error: e instanceof Error ? e.message : "Failed to create note" };
+                        }
                     }}
                 />
             </Modal>

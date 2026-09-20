@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { RequireAuth } from "@/components/require-auth";
-import { notesApi } from "@/lib/api";
+import {
+    useAddPaymentMutation,
+    useDeleteNoteMutation,
+    useNoteQuery,
+    useSetCompletedMutation,
+    useUpdateNoteMutation,
+} from "@/lib/queries";
 import { INTEREST_TYPE_OPTIONS, LogType, NoteDetail } from "@/lib/types";
 import { NoteForm } from "@/components/note-form";
 import { AddPaymentForm } from "@/components/add-payment-form";
@@ -35,63 +41,41 @@ function NoteDetailView() {
     const router = useRouter();
     const noteId = Number(params.id);
 
-    const [note, setNote] = useState<NoteDetail | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
     const [editing, setEditing] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [completeDialogOpen, setCompleteDialogOpen] = useState(false);
 
-    useEffect(() => {
-        let ignore = false;
-
-        notesApi.get(noteId).then((result) => {
-            if (ignore) return;
-            setLoading(false);
-            if (!result.ok) {
-                setError(result.error);
-                return;
-            }
-            setError(null);
-            setNote(result.data);
-        });
-
-        return () => {
-            ignore = true;
-        };
-    }, [noteId]);
-
-    const reload = async () => {
-        const result = await notesApi.get(noteId);
-        if (result.ok) setNote(result.data);
-    };
+    const { data: note, isLoading, isError, error } = useNoteQuery(noteId);
+    const updateNote = useUpdateNoteMutation(noteId);
+    const deleteNote = useDeleteNoteMutation();
+    const setCompleted = useSetCompletedMutation(noteId);
+    const addPayment = useAddPaymentMutation(noteId);
 
     const handleToggleCompleted = async () => {
         if (!note) return;
-        const result = await notesApi.setCompleted(noteId, !note.is_completed);
+        await setCompleted.mutateAsync(!note.is_completed);
         setCompleteDialogOpen(false);
-        if (result.ok) await reload();
     };
 
     const handleDelete = async () => {
-        const result = await notesApi.remove(noteId);
-        if (result.ok) {
+        try {
+            await deleteNote.mutateAsync(noteId);
             router.push("/notes");
-        } else {
+        } catch {
             setDeleteDialogOpen(false);
         }
     };
 
-    if (loading) {
+    if (isLoading) {
         return <p className="min-h-screen bg-black p-12 text-sm text-zinc-500">Loading note...</p>;
     }
 
-    if (error || !note) {
+    if (isError || !note) {
         return (
             <main className="min-h-screen bg-black px-4 py-12 text-white">
                 <div className="mx-auto max-w-2xl">
                     <p role="alert" className="text-sm text-red-400">
-                        {error ?? "Note not found."}
+                        {error?.message ?? "Note not found."}
                     </p>
                     <Link href="/notes" className="mt-4 inline-block text-sm text-indigo-400 hover:text-indigo-300">
                         ← Back to notes
@@ -123,11 +107,13 @@ function NoteDetailView() {
                             initialNote={note}
                             submitLabel="Save changes"
                             onSubmit={async (formData) => {
-                                const result = await notesApi.update(noteId, formData);
-                                if (!result.ok) return { ok: false, error: result.error };
-                                await reload();
-                                setEditing(false);
-                                return { ok: true };
+                                try {
+                                    await updateNote.mutateAsync(formData);
+                                    setEditing(false);
+                                    return { ok: true };
+                                } catch (e) {
+                                    return { ok: false, error: e instanceof Error ? e.message : "Failed to update note" };
+                                }
                             }}
                         />
                         <button
@@ -232,10 +218,12 @@ function NoteDetailView() {
                     <div className="mt-4">
                         <AddPaymentForm
                             onAdd={async (payload) => {
-                                const result = await notesApi.addPayment(noteId, payload);
-                                if (!result.ok) return { ok: false, error: result.error };
-                                await reload();
-                                return { ok: true };
+                                try {
+                                    await addPayment.mutateAsync(payload);
+                                    return { ok: true };
+                                } catch (e) {
+                                    return { ok: false, error: e instanceof Error ? e.message : "Failed to add payment" };
+                                }
                             }}
                         />
                     </div>
