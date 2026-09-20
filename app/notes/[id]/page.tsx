@@ -1,0 +1,295 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { RequireAuth } from "@/components/require-auth";
+import { notesApi } from "@/lib/api";
+import { INTEREST_TYPE_OPTIONS, LogType, NoteDetail } from "@/lib/types";
+import { NoteForm } from "@/components/note-form";
+import { AddPaymentForm } from "@/components/add-payment-form";
+import { AuthImage } from "@/components/auth-image";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { API_ENDPOINTS } from "@/lib/endpoints";
+
+function interestLabel(type: NoteDetail["interest_type"]) {
+    return INTEREST_TYPE_OPTIONS.find((opt) => opt.value === type)?.label ?? type;
+}
+
+const LOG_LABELS: Record<LogType, string> = {
+    created: "Created",
+    updated: "Edited",
+    completed: "Marked completed",
+    reactivated: "Marked active",
+    payment: "Payment",
+};
+
+function NoteDetailView() {
+    const params = useParams<{ id: string }>();
+    const router = useRouter();
+    const noteId = Number(params.id);
+
+    const [note, setNote] = useState<NoteDetail | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [editing, setEditing] = useState(false);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [completeDialogOpen, setCompleteDialogOpen] = useState(false);
+
+    useEffect(() => {
+        let ignore = false;
+
+        notesApi.get(noteId).then((result) => {
+            if (ignore) return;
+            setLoading(false);
+            if (!result.ok) {
+                setError(result.error);
+                return;
+            }
+            setError(null);
+            setNote(result.data);
+        });
+
+        return () => {
+            ignore = true;
+        };
+    }, [noteId]);
+
+    const reload = async () => {
+        const result = await notesApi.get(noteId);
+        if (result.ok) setNote(result.data);
+    };
+
+    const handleToggleCompleted = async () => {
+        if (!note) return;
+        const result = await notesApi.setCompleted(noteId, !note.is_completed);
+        setCompleteDialogOpen(false);
+        if (result.ok) await reload();
+    };
+
+    const handleDelete = async () => {
+        const result = await notesApi.remove(noteId);
+        if (result.ok) {
+            router.push("/notes");
+        } else {
+            setDeleteDialogOpen(false);
+        }
+    };
+
+    if (loading) {
+        return <p className="min-h-screen bg-black p-12 text-sm text-zinc-500">Loading note...</p>;
+    }
+
+    if (error || !note) {
+        return (
+            <main className="min-h-screen bg-black px-4 py-12 text-white">
+                <div className="mx-auto max-w-2xl">
+                    <p role="alert" className="text-sm text-red-400">
+                        {error ?? "Note not found."}
+                    </p>
+                    <Link href="/notes" className="mt-4 inline-block text-sm text-indigo-400 hover:text-indigo-300">
+                        ← Back to notes
+                    </Link>
+                </div>
+            </main>
+        );
+    }
+
+    return (
+        <main className="min-h-screen bg-black px-4 py-12 text-white">
+            <div className="mx-auto max-w-2xl">
+                <Link href="/notes" className="text-sm text-indigo-400 hover:text-indigo-300">
+                    ← Back to notes
+                </Link>
+
+                <div className="mt-4 flex items-center justify-between">
+                    <h1 className="text-2xl font-semibold">{note.borrower_name}</h1>
+                    {note.is_completed && (
+                        <span className="rounded-full bg-emerald-900/60 px-3 py-1 text-xs text-emerald-300">
+                            Completed{note.completed_at ? ` · ${note.completed_at.slice(0, 10)}` : ""}
+                        </span>
+                    )}
+                </div>
+
+                {editing ? (
+                    <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-6">
+                        <NoteForm
+                            initialNote={note}
+                            submitLabel="Save changes"
+                            onSubmit={async (formData) => {
+                                const result = await notesApi.update(noteId, formData);
+                                if (!result.ok) return { ok: false, error: result.error };
+                                await reload();
+                                setEditing(false);
+                                return { ok: true };
+                            }}
+                        />
+                        <button
+                            onClick={() => setEditing(false)}
+                            className="mt-3 w-full rounded-lg border border-zinc-800 py-2 text-sm text-zinc-300 transition hover:bg-zinc-800"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                ) : (
+                    <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-6">
+                        <div className="flex items-start gap-4">
+                            {note.has_image && (
+                                <AuthImage
+                                    path={API_ENDPOINTS.noteImage(note.id)}
+                                    alt={`Bond for ${note.borrower_name}`}
+                                    className="h-20 w-20 shrink-0 rounded-lg border border-zinc-800 object-cover"
+                                />
+                            )}
+                            <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                                <div>
+                                    <dt className="text-zinc-500">Borrower</dt>
+                                    <dd className="text-white">
+                                        {note.borrower_name} · {note.borrower_phone}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-zinc-500">Witness</dt>
+                                    <dd className="text-white">
+                                        {note.witness_name} · {note.witness_phone}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-zinc-500">Principal</dt>
+                                    <dd className="text-white">₹{note.principal_amount.toLocaleString()}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-zinc-500">Interest</dt>
+                                    <dd className="text-white">
+                                        {note.interest_rate} · {interestLabel(note.interest_type)}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-zinc-500">Date of note</dt>
+                                    <dd className="text-white">{note.note_date}</dd>
+                                </div>
+                                {note.description && (
+                                    <div className="col-span-2">
+                                        <dt className="text-zinc-500">Notes</dt>
+                                        <dd className="text-white">{note.description}</dd>
+                                    </div>
+                                )}
+                            </dl>
+                        </div>
+
+                        <div className="mt-6 flex flex-wrap gap-2">
+                            <button
+                                onClick={() => setEditing(true)}
+                                className="rounded-lg border border-zinc-800 px-3 py-1.5 text-sm text-zinc-300 transition hover:bg-zinc-800"
+                            >
+                                Edit note
+                            </button>
+                            <button
+                                onClick={() => setCompleteDialogOpen(true)}
+                                className="rounded-lg border border-zinc-800 px-3 py-1.5 text-sm text-zinc-300 transition hover:bg-zinc-800"
+                            >
+                                {note.is_completed ? "Mark as active" : "Mark as completed"}
+                            </button>
+                            <button
+                                onClick={() => setDeleteDialogOpen(true)}
+                                className="rounded-lg border border-red-900 px-3 py-1.5 text-sm text-red-400 transition hover:bg-red-950"
+                            >
+                                Delete note
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                <div className="mt-8">
+                    <h2 className="text-lg font-medium text-zinc-200">Activity</h2>
+                    <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+                        <span className="text-zinc-400">
+                            Principal remaining: <span className="text-white">₹{note.principal_remaining.toLocaleString()}</span>
+                        </span>
+                        <span className="text-zinc-400">
+                            Interest paid: <span className="text-white">₹{note.total_interest_paid.toLocaleString()}</span>
+                        </span>
+                        <span className="text-zinc-400">
+                            Principal paid: <span className="text-white">₹{note.total_principal_paid.toLocaleString()}</span>
+                        </span>
+                    </div>
+
+                    <div className="mt-4">
+                        <AddPaymentForm
+                            onAdd={async (payload) => {
+                                const result = await notesApi.addPayment(noteId, payload);
+                                if (!result.ok) return { ok: false, error: result.error };
+                                await reload();
+                                return { ok: true };
+                            }}
+                        />
+                    </div>
+
+                    <div className="mt-4 space-y-2">
+                        {note.logs.length === 0 && (
+                            <p className="text-sm text-zinc-500">No activity yet.</p>
+                        )}
+                        {note.logs.map((entry) => (
+                            <div
+                                key={entry.id}
+                                className="flex items-start justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-sm"
+                            >
+                                <div>
+                                    <span
+                                        className={`mr-2 rounded-full px-2 py-0.5 text-xs ${
+                                            entry.log_type === "payment"
+                                                ? entry.payment_type === "interest"
+                                                    ? "bg-sky-900/60 text-sky-300"
+                                                    : "bg-amber-900/60 text-amber-300"
+                                                : "bg-zinc-800 text-zinc-300"
+                                        }`}
+                                    >
+                                        {LOG_LABELS[entry.log_type]}
+                                    </span>
+                                    {entry.log_type === "payment" && entry.amount !== null && (
+                                        <span className="text-white">₹{entry.amount.toLocaleString()}</span>
+                                    )}
+                                    {entry.detail && <span className="ml-2 text-zinc-500">{entry.detail}</span>}
+                                </div>
+                                <span className="shrink-0 text-zinc-500">
+                                    {entry.paid_on ?? new Date(entry.created_at).toLocaleString()}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+
+            <ConfirmDialog
+                open={completeDialogOpen}
+                onClose={() => setCompleteDialogOpen(false)}
+                onConfirm={handleToggleCompleted}
+                title={note.is_completed ? "Mark as active?" : "Mark as completed?"}
+                message={
+                    note.is_completed
+                        ? "This will mark the note as active again."
+                        : "This will mark the note as completed. You can undo this later."
+                }
+                confirmLabel={note.is_completed ? "Mark as active" : "Mark as completed"}
+            />
+
+            <ConfirmDialog
+                open={deleteDialogOpen}
+                onClose={() => setDeleteDialogOpen(false)}
+                onConfirm={handleDelete}
+                title="Delete this note?"
+                message="This permanently deletes the note along with its payment history and activity log. This cannot be undone."
+                confirmLabel="Delete note"
+                danger
+            />
+        </main>
+    );
+}
+
+export default function NoteDetailPage() {
+    return (
+        <RequireAuth>
+            <NoteDetailView />
+        </RequireAuth>
+    );
+}
