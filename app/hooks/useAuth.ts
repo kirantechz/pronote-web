@@ -20,7 +20,7 @@ export function useAuth() {
         setSessionState(null);
         router.push("/login");
     };
-
+    //return fields
     return {
         user: session?.user ?? null,
         token: session?.token ?? null,
