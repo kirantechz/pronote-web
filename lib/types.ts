@@ -70,6 +70,7 @@ export type NoteDetail = Note & {
     total_interest_paid: number;
     total_principal_paid: number;
     principal_remaining: number;
+    interest_earned_so_far: number;
 };
 
 export type DashboardSummary = {

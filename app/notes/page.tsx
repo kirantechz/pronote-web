@@ -5,7 +5,7 @@ import Link from "next/link";
 import { RequireAuth } from "@/components/require-auth";
 import { useAuth } from "@/app/hooks/useAuth";
 import { dashboardApi, notesApi } from "@/lib/api";
-import { DashboardSummary, INTEREST_TYPE_OPTIONS, Note } from "@/lib/types";
+import { DashboardSummary, Note } from "@/lib/types";
 import { Modal } from "@/components/ui/modal";
 import { NoteForm } from "@/components/note-form";
 import { AuthImage } from "@/components/auth-image";
@@ -23,10 +23,6 @@ import {
     XIcon,
 } from "@/components/ui/icons";
 import { API_ENDPOINTS } from "@/lib/endpoints";
-
-function interestLabel(type: Note["interest_type"]) {
-    return INTEREST_TYPE_OPTIONS.find((opt) => opt.value === type)?.label ?? type;
-}
 
 function formatRupees(value: number) {
     return `₹${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;

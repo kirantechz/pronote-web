@@ -207,6 +207,12 @@ function NoteDetailView() {
                             Principal remaining: <span className="text-white">₹{note.principal_remaining.toLocaleString()}</span>
                         </span>
                         <span className="text-zinc-400">
+                            Interest earned so far:{" "}
+                            <span className="text-white">
+                                ₹{note.interest_earned_so_far.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                            </span>
+                        </span>
+                        <span className="text-zinc-400">
                             Interest paid: <span className="text-white">₹{note.total_interest_paid.toLocaleString()}</span>
                         </span>
                         <span className="text-zinc-400">
