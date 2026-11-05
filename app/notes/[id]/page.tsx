@@ -17,6 +17,7 @@ import { AddPaymentForm } from "@/components/add-payment-form";
 import { AuthImage } from "@/components/auth-image";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { StatTile } from "@/components/ui/stat-tile";
+import { Spinner } from "@/components/ui/spinner";
 import { TrendingUpIcon } from "@/components/ui/icons";
 import { API_ENDPOINTS } from "@/lib/endpoints";
 
@@ -67,7 +68,14 @@ function NoteDetailView() {
     };
 
     if (isLoading) {
-        return <p className="min-h-screen bg-black p-12 text-sm text-zinc-500">Loading note...</p>;
+        return (
+            <main className="flex min-h-screen items-center justify-center bg-black">
+                <div className="flex flex-col items-center gap-3">
+                    <Spinner className="h-8 w-8" />
+                    <p className="text-sm text-zinc-500">Loading note...</p>
+                </div>
+            </main>
+        );
     }
 
     if (isError || !note) {
@@ -125,15 +133,16 @@ function NoteDetailView() {
                     </div>
                 ) : (
                     <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-6">
-                        <div className="flex items-start gap-4">
+                        <div className="flex flex-col items-start gap-4 sm:flex-row">
                             {note.has_image && (
                                 <AuthImage
                                     path={API_ENDPOINTS.noteImage(note.id)}
                                     alt={`Bond for ${note.borrower_name}`}
                                     className="h-20 w-20 shrink-0 rounded-lg border border-zinc-800 object-cover"
+                                    expandable
                                 />
                             )}
-                            <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                            <dl className="grid flex-1 grid-cols-1 gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
                                 <div>
                                     <dt className="text-zinc-500">Borrower</dt>
                                     <dd className="text-white">

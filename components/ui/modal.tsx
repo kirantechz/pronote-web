@@ -31,7 +31,7 @@ export function Modal({ open, onClose, title, children }: ModalProps) {
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-8"
+            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 px-4 py-4 sm:items-center sm:py-8"
             onClick={onClose}
         >
             <div
@@ -39,7 +39,7 @@ export function Modal({ open, onClose, title, children }: ModalProps) {
                 aria-modal="true"
                 aria-labelledby="modal-title"
                 onClick={(e) => e.stopPropagation()}
-                className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900 p-6 shadow-xl shadow-black/50"
+                className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900 p-6 shadow-xl shadow-black/50 sm:max-h-[90vh]"
             >
                 <div className="flex items-center justify-between">
                     <h2 id="modal-title" className="text-lg font-semibold text-white">

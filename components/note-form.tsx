@@ -163,7 +163,7 @@ export function NoteForm({ initialNote, submitLabel, onSubmit }: NoteFormProps) 
 
     return (
         <form className="space-y-4" onSubmit={handleSubmit} noValidate>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                     <label htmlFor="borrower_name" className={labelClass}>
                         Borrower name
@@ -195,7 +195,7 @@ export function NoteForm({ initialNote, submitLabel, onSubmit }: NoteFormProps) 
                 </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                     <label htmlFor="witness_name" className={labelClass}>
                         Witness name
@@ -227,7 +227,7 @@ export function NoteForm({ initialNote, submitLabel, onSubmit }: NoteFormProps) 
                 </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                     <label htmlFor="principal_amount" className={labelClass}>
                         Principal amount (₹)

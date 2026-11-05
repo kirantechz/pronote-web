@@ -58,7 +58,7 @@ export function AddPaymentForm({ onAdd }: AddPaymentFormProps) {
     return (
         <form
             onSubmit={handleSubmit}
-            className="grid grid-cols-2 gap-3 rounded-lg border border-zinc-800 bg-zinc-950/50 p-3"
+            className="grid grid-cols-1 gap-3 rounded-lg border border-zinc-800 bg-zinc-950/50 p-3 sm:grid-cols-2"
         >
             <div>
                 <label htmlFor="amount" className="block text-xs text-zinc-400">
