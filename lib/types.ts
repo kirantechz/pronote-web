@@ -28,6 +28,10 @@ export const INTEREST_TYPE_OPTIONS: { value: InterestType; label: string }[] = [
     { value: "percentage", label: "Percentage" },
 ];
 
+export type Member = "Kiran" | "Vinay" | "Dad";
+
+export const MEMBER_OPTIONS: Member[] = ["Kiran", "Vinay", "Dad"];
+
 export type Note = {
     id: number;
     borrower_name: string;
@@ -39,6 +43,7 @@ export type Note = {
     interest_type: InterestType;
     note_date: string;
     description: string;
+    members: Member[];
     has_image: boolean;
     is_completed: boolean;
     completed_at: string | null;

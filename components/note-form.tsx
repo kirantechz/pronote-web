@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { INTEREST_TYPE_OPTIONS, InterestType, Note } from "@/lib/types";
+import { INTEREST_TYPE_OPTIONS, InterestType, MEMBER_OPTIONS, Note } from "@/lib/types";
 import { AuthImage } from "@/components/auth-image";
 import { API_ENDPOINTS } from "@/lib/endpoints";
 
@@ -285,6 +285,24 @@ export function NoteForm({ initialNote, submitLabel, onSubmit }: NoteFormProps) 
                 </select>
                 {fieldErrors.interest_type && <p className={errorClass}>{fieldErrors.interest_type}</p>}
             </div>
+
+            <fieldset>
+                <legend className={labelClass}>Members</legend>
+                <div className="mt-2 flex flex-wrap gap-4">
+                    {MEMBER_OPTIONS.map((member) => (
+                        <label key={member} className="flex items-center gap-2 text-sm text-zinc-200">
+                            <input
+                                type="checkbox"
+                                name="members"
+                                value={member}
+                                defaultChecked={initialNote?.members?.includes(member) ?? false}
+                                className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-indigo-500"
+                            />
+                            {member}
+                        </label>
+                    ))}
+                </div>
+            </fieldset>
 
             <div>
                 <label htmlFor="note_date" className={labelClass}>

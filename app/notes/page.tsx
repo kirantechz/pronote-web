@@ -9,6 +9,8 @@ import { Modal } from "@/components/ui/modal";
 import { NoteForm } from "@/components/note-form";
 import { AuthImage } from "@/components/auth-image";
 import { StatTile } from "@/components/ui/stat-tile";
+import { MemberChips } from "@/components/ui/member-chips";
+import { dueLabel, nearYearInfo } from "@/lib/near-year";
 import {
     BadgeCheckIcon,
     BanknoteIcon,
@@ -27,12 +29,13 @@ function formatRupees(value: number) {
     return `₹${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 }
 
-type StatusFilter = "all" | "active" | "completed";
+type StatusFilter = "all" | "active" | "completed" | "near_year";
 
 const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "active", label: "Active" },
     { value: "completed", label: "Completed" },
+    { value: "near_year", label: "Nearing 1 year" },
 ];
 
 function NotesHome() {
@@ -47,13 +50,17 @@ function NotesHome() {
 
     const summary = dashboardQuery.data;
 
+    // Fixed for the lifetime of the page so the filter and the labels agree.
+    const [today] = useState(() => new Date());
+
     const filteredNotes = useMemo(() => {
         const notes = notesQuery.data ?? [];
         const query = searchQuery.trim().toLowerCase();
 
-        return notes.filter((note) => {
+        const matched = notes.filter((note) => {
             if (statusFilter === "active" && note.is_completed) return false;
             if (statusFilter === "completed" && !note.is_completed) return false;
+            if (statusFilter === "near_year" && !nearYearInfo(note, today)) return false;
 
             if (!query) return true;
             return (
@@ -63,7 +70,13 @@ function NotesHome() {
                 note.witness_phone.toLowerCase().includes(query)
             );
         });
-    }, [notesQuery.data, searchQuery, statusFilter]);
+
+        if (statusFilter !== "near_year") return matched;
+        // soonest (or most overdue) anniversary first
+        return matched.sort(
+            (a, b) => (nearYearInfo(a, today)?.daysUntil ?? 0) - (nearYearInfo(b, today)?.daysUntil ?? 0),
+        );
+    }, [notesQuery.data, searchQuery, statusFilter, today]);
 
     const notes = notesQuery.data ?? [];
 
@@ -191,6 +204,7 @@ function NotesHome() {
 
                 <div className="mt-4 space-y-2">
                     {filteredNotes.map((note) => {
+                        const dueInfo = nearYearInfo(note, today);
                         const statusColor = note.is_completed
                             ? { ring: "ring-emerald-500/40", text: "text-emerald-300", chip: "bg-emerald-500/15" }
                             : { ring: "ring-indigo-500/40", text: "text-indigo-300", chip: "bg-indigo-500/15" };
@@ -220,6 +234,18 @@ function NotesHome() {
                                         {note.borrower_name}
                                     </p>
                                     <p className="truncate text-sm text-zinc-500">{note.borrower_phone}</p>
+                                    <MemberChips members={note.members} />
+                                    {dueInfo && (
+                                        <span
+                                            className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
+                                                dueInfo.overdue
+                                                    ? "bg-red-500/15 text-red-300"
+                                                    : "bg-amber-500/15 text-amber-300"
+                                            }`}
+                                        >
+                                            {dueLabel(dueInfo)}
+                                        </span>
+                                    )}
                                     <p className="mt-0.5 text-sm font-semibold text-white sm:hidden">
                                         ₹{note.principal_amount.toLocaleString()}
                                     </p>
