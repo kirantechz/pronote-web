@@ -17,6 +17,7 @@ import { AddPaymentForm } from "@/components/add-payment-form";
 import { AuthImage } from "@/components/auth-image";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { StatTile } from "@/components/ui/stat-tile";
+import { MemberChips } from "@/components/ui/member-chips";
 import { Spinner } from "@/components/ui/spinner";
 import { TrendingUpIcon } from "@/components/ui/icons";
 import { API_ENDPOINTS } from "@/lib/endpoints";
@@ -108,6 +109,7 @@ function NoteDetailView() {
                         </span>
                     )}
                 </div>
+                <MemberChips members={note.members} />
 
                 {editing ? (
                     <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-6">
